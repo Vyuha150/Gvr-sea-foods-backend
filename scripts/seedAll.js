@@ -6,6 +6,7 @@ console.log("🌱 Starting database seeding process...\n");
 const scripts = [
   { name: "Products", file: "seedProducts.js" },
   { name: "Gallery", file: "seedGallery.js" },
+  { name: "Certifications", file: "seedCertifications.js" },
 ];
 
 const runScript = (scriptFile) => {

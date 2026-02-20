@@ -25,33 +25,17 @@ app.use(compression());
 
 // Rate limiting
 const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // limit each IP to 100 requests per windowMs
+  windowMs: 15 * 60 * 1000,
+  max: 100,
   message: "Too many requests from this IP, please try again later.",
 });
 app.use("/api/", limiter);
 
-// CORS configuration
-const allowedOrigins = [
-  process.env.FRONTEND_URL || "http://localhost:5173",
-  "http://localhost:8080",
-  "http://localhost:3000",
-  "http://localhost:5174",
-];
-
+// CORS configuration - allow all origins with credentials
 app.use(
   cors({
-    origin: function (origin, callback) {
-      // Allow requests with no origin (like mobile apps or curl requests)
-      if (!origin) return callback(null, true);
-
-      if (allowedOrigins.indexOf(origin) !== -1) {
-        callback(null, true);
-      } else {
-        callback(new Error("Not allowed by CORS"));
-      }
-    },
-    credentials: true,
+    origin: true, // Allow all origins
+    credentials: true, // Allow cookies and auth headers
   })
 );
 
@@ -69,6 +53,7 @@ app.use("/api/enquiries", require("./routes/enquiryRoutes"));
 app.use("/api/gallery", require("./routes/galleryRoutes"));
 app.use("/api/contact", require("./routes/contactRoutes"));
 app.use("/api/users", require("./routes/userRoutes"));
+app.use("/api/certifications", require("./routes/certificationRoutes"));
 
 // Health check route
 app.get("/api/health", (req, res) => {

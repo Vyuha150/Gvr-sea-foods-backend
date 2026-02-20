@@ -1,10 +1,12 @@
-const mongoose = require("mongoose");
 const dotenv = require("dotenv");
 const path = require("path");
-const fs = require("fs");
-const Product = require("../models/Product");
 
 dotenv.config({ path: path.join(__dirname, "../.env") });
+
+const mongoose = require("mongoose");
+const fs = require("fs");
+const Product = require("../models/Product");
+const { uploadImage } = require("../utils/imageUpload");
 
 const connectDB = async () => {
   try {
@@ -16,26 +18,22 @@ const connectDB = async () => {
   }
 };
 
-// Create placeholder images
-const createPlaceholderImages = (folder, count) => {
-  const uploadsDir = path.join(__dirname, "../uploads", folder);
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-  }
-
-  const images = [];
-  for (let i = 1; i <= count; i++) {
-    const filename = `placeholder-${i}.jpg`;
-    const filepath = path.join(uploadsDir, filename);
-
-    // Create a simple placeholder file if it doesn't exist
-    if (!fs.existsSync(filepath)) {
-      fs.writeFileSync(filepath, "placeholder image content");
+// Upload product image to Cloudinary
+const uploadProductImage = async (sourceImage, filename) => {
+  try {
+    const sourcePath = path.join(__dirname, "../assets", sourceImage);
+    if (!fs.existsSync(sourcePath)) {
+      throw new Error(`Image ${sourceImage} not found in assets`);
     }
 
-    images.push(`/uploads/${folder}/${filename}`);
+    const imageBuffer = fs.readFileSync(sourcePath);
+    const result = await uploadImage(imageBuffer, "gvr-seafoods/products");
+
+    return result;
+  } catch (error) {
+    console.error(`Error uploading ${sourceImage}:`, error);
+    throw error;
   }
-  return images;
 };
 
 const products = [
@@ -265,7 +263,7 @@ const seedProducts = async () => {
     await Product.deleteMany({});
     console.log("Existing products cleared");
 
-    // Map specific real images to products
+    // Upload images to Cloudinary and map to products
     const imageMapping = {
       "Black Tiger Shrimp (HOSO)": ["hoso-shrimp.jpg"],
       "Black Tiger Shrimp (HLSO)": ["hoso-shrimp.jpg", "featured-shrimp.jpg"],
@@ -281,13 +279,30 @@ const seedProducts = async () => {
       "Pomfret White": ["featured-shrimp.jpg"],
     };
 
+    // Upload all unique images to Cloudinary
+    const uploadedImages = {};
+    const uniqueImages = [...new Set(Object.values(imageMapping).flat())];
+
+    console.log("Uploading product images to Cloudinary...");
+    for (const imageFile of uniqueImages) {
+      try {
+        const uploadResult = await uploadProductImage(imageFile, imageFile);
+        uploadedImages[imageFile] = uploadResult;
+        console.log(`Uploaded ${imageFile} to Cloudinary`);
+      } catch (error) {
+        console.error(`Failed to upload ${imageFile}:`, error.message);
+        // Use a placeholder or skip failed uploads
+        uploadedImages[imageFile] = {
+          url: "https://via.placeholder.com/400x300/cccccc/666666?text=No+Image",
+          publicId: "placeholder"
+        };
+      }
+    }
+
     // Add images to each product
     const productsWithImages = products.map((product) => {
       const imageFiles = imageMapping[product.name] || ["featured-shrimp.jpg"];
-      const productImages = imageFiles.map((filename) => ({
-        url: `/uploads/products/${filename}`,
-        publicId: filename,
-      }));
+      const productImages = imageFiles.map((filename) => uploadedImages[filename]).filter(Boolean);
 
       return {
         ...product,
